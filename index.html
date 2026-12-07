@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <title>Institution Onboarding Project</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; padding:12px; font-family:Arial, sans-serif; background:#f0f2f5; color:#111827; }
+    .container { max-width:100%; margin:0 auto 20px; background:#fff; padding:18px; border-radius:20px; box-shadow:0 6px 20px rgba(0,0,0,.14); }
+    h2 { text-align:center; margin:0 0 14px; font-size:1.7rem; font-weight:900; }
+    h3 { margin:22px 0 12px; border-left:6px solid #0d6efd; padding-left:12px; font-size:1.25rem; }
+    label { display:block; margin-top:10px; font-weight:900; }
+    input, select, textarea, button { width:100%; padding:14px; margin:8px 0; border:2px solid #aaa; border-radius:16px; font-size:1.02rem; font-weight:800; background:#f9f9f9; }
+    input[readonly] { background:#eef2f7; }
+    textarea { min-height:90px; resize:vertical; }
+    button { background:#0d6efd; color:#fff; border:0; cursor:pointer; box-shadow:0 4px 10px rgba(13,110,253,.3); }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .btn-secondary { background:#6c757d; }
+    .btn-success { background:#28a745; }
+    .btn-dark { background:#111827; }
+    .hidden { display:none !important; }
+    #debug { display:none; white-space:pre-wrap; background:#111827; color:#fff; padding:12px; border-radius:12px; margin-bottom:12px; font-weight:800; }
+    #loginScreen { position:fixed; inset:0; background:#f0f2f5; z-index:3000; display:none; align-items:center; justify-content:center; padding:18px; }
+    .login-box { width:min(520px,94vw); background:#fff; border-radius:24px; padding:24px; box-shadow:0 8px 30px rgba(0,0,0,.18); }
+    #loading { display:none; position:fixed; inset:0; z-index:4000; background:rgba(240,242,245,.96); align-items:center; justify-content:center; padding:22px; }
+    .loading-card { width:min(520px,94vw); background:#fff; border-radius:22px; padding:24px; text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.18); font-weight:900; }
+    .bar-wrap { height:16px; background:#dbeafe; border-radius:20px; overflow:hidden; margin-top:14px; }
+    #loadingBar { height:100%; width:0%; background:#0d6efd; transition:width .2s; }
+    .error-msg { display:none; color:#b00020; background:#ffe6e6; border:2px solid #ffb3b3; border-radius:12px; padding:12px; font-weight:900; margin:10px 0; }
+    .user-bar { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#e7f0ff; border:2px solid #bfd7ff; padding:10px 12px; border-radius:16px; margin:8px 0 14px; font-weight:900; }
+    .logout-btn { width:auto; min-width:90px; margin:0; padding:10px 12px; font-size:.9rem; background:#6c757d; }
+    .filters { background:#f8fbff; border:2px solid #bfd7ff; border-radius:16px; padding:12px; margin:12px 0; }
+    .stats { font-size:1.05rem; font-weight:900; margin:10px 0; line-height:1.45; }
+    .summary-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin:12px 0; }
+    .stat-card { background:#eef6ff; border:2px solid #bfd7ff; border-radius:14px; padding:10px; text-align:center; font-weight:900; }
+    .institution-card { background:#e7f0ff; padding:16px; border-radius:16px; margin-bottom:12px; border:2px solid #bfd7ff; }
+    .institution-card.verified { background:#e6f7e6; border-color:#28a745; }
+    .pill { display:inline-block; padding:6px 12px; border-radius:999px; font-weight:900; background:#e7f0ff; color:#084298; margin:8px 5px 0 0; }
+    .pill-green { background:#e6f7e6; color:#1a7f2e; }
+    .pill-red { background:#ffe6e6; color:#b00020; }
+    .pill-yellow { background:#fff7cc; color:#6b4d00; }
+    .small-muted { font-size:.92rem; color:#555; font-weight:800; margin-top:5px; }
+    .add-new-card { background:#e8fff0; border:3px solid #28a745; border-radius:18px; padding:16px; margin:14px 0; font-weight:900; }
+    .add-new-card button { background:#28a745; }
+    .note-box { background:#fff7cc; border:2px solid #ffcc00; border-radius:16px; padding:14px; font-weight:900; color:#6b4d00; margin:10px 0 6px; line-height:1.35; }
+    #formModal, #newInstitutionModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.9); z-index:2000; padding:14px; overflow:auto; }
+    #formBox { background:#fff; padding:20px; border-radius:22px; max-width:760px; margin:0 auto 60px; }
+    .radio-group { display:flex; flex-wrap:wrap; gap:12px; margin:10px 0; }
+    .radio-group label { flex:1 0 38%; background:#f1f3f4; padding:14px; border-radius:30px; text-align:center; font-weight:900; border:2px solid transparent; margin:0; }
+    .radio-group input { display:none; }
+    .radio-group input:checked + label { background:#0d6efd; color:#fff; border-color:#084298; }
+    .camera-block, .counter-block { margin:12px 0; padding:12px; background:#f8fbff; border-radius:18px; border:2px solid #bfd7ff; }
+    .camera-block { border:3px dashed #0d6efd; background:#e7f0ff; }
+    .camera-block button { background:#111827; font-size:.92rem; padding:10px; border-radius:12px; }
+    .hidden-file { display:none; }
+    .preview { width:100%; height:auto; border-radius:12px; border:2px solid #ddd; margin:8px 0; display:none; }
+    .counter-title { font-weight:900; color:#084298; margin-bottom:8px; }
+    #uploadOverlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:5000; align-items:center; justify-content:center; padding:20px; }
+    #uploadBox { width:min(520px,92vw); background:#fff; border-radius:20px; padding:22px; text-align:center; font-weight:900; }
+    .spinner { width:44px; height:44px; border-radius:50%; border:5px solid #ddd; border-top-color:#0d6efd; animation:spin .9s linear infinite; margin:0 auto 12px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    body.modal-open { position:fixed; width:100%; overflow:hidden; }
+    .map-controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .map-controls button { margin:0; }
+    .map-shell { border-radius:18px; border:3px solid #0d6efd; overflow:hidden; margin:14px 0; background:#e7f0ff; position:relative; user-select:none; }
+    #map { height:280px; width:100%; transition:height .18s ease; }
+    .map-expanded #map { height:560px; }
+    .geo-ok { background:#e6f7e6 !important; color:#1a7f2e !important; }
+    .geo-bad { background:#ffe6e6 !important; color:#b00020 !important; }
+
+
+    #successOverlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.82); z-index:6500; align-items:center; justify-content:center; padding:20px; }
+    .success-card { width:min(560px,94vw); background:#fffdf2; border:5px solid #111827; border-radius:28px; padding:26px 20px; text-align:center; box-shadow:10px 10px 0 #111827; }
+    .success-graffiti { font-size:3rem; line-height:1; font-weight:1000; color:#16a34a; text-shadow:3px 3px 0 #111827, 6px 6px 0 #fde047; letter-spacing:1px; transform:rotate(-2deg); margin-bottom:12px; }
+    .success-sub { font-size:1.1rem; font-weight:900; color:#111827; margin:8px 0 16px; }
+    .success-card button { background:#16a34a; font-size:1.05rem; border-radius:18px; }
+    .cache-note { font-size:.88rem; color:#475569; font-weight:900; margin-top:6px; }
+
+    @media(max-width:760px){ .summary-grid{grid-template-columns:1fr 1fr;} .radio-group label{flex:1 0 45%;} .map-controls{grid-template-columns:1fr;} #map{height:240px;} .map-expanded #map{height:500px;} }
+  </style>
+</head>
+<body>
+
+<div id="debug"></div>
+
+<div id="loading">
+  <div class="loading-card">
+    <div id="loadingText">LOADING... 0%</div>
+    <div class="bar-wrap"><div id="loadingBar"></div></div>
+  </div>
+</div>
+
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>Institution Onboarding</h2>
+    <label>Select SDE Name *</label>
+    <select id="sdeSelect">
+      <option value="" disabled selected>Loading SDE names...</option>
+    </select>
+    <div id="loginError" class="error-msg">Select SDE Name first.</div>
+    <button type="button" id="continueBtn">CONTINUE</button>
+  </div>
+</div>
+
+<div id="institutionList" class="container" style="display:none;">
+  <h2>Institution Onboarding</h2>
+  <div class="user-bar">
+    <span>SDE: <b id="currentSdeName">-</b></span>
+    <button type="button" class="logout-btn" onclick="logoutUser()">Logout</button>
+  </div>
+
+  <div class="filters">
+    <label>District Filter</label>
+    <select id="districtFilter">
+      <option value="">All districts</option>
+    </select>
+
+    <label>Pincode Filter</label>
+    <select id="pincodeFilter">
+      <option value="">All pincodes</option>
+    </select>
+
+    <label>Institution Search</label>
+    <input type="text" id="institutionSearch" placeholder="Type institution name, district, pincode or type...">
+  </div>
+
+  <div id="verificationStats" class="stats"></div>
+  <div id="summaryCards" class="summary-grid"></div>
+
+  <div class="map-controls">
+    <button type="button" id="mapToggleBtn" onclick="toggleMapSize()">🗺️ Enlarge Map</button>
+    <button type="button" class="btn-secondary" onclick="focusMyLocation()">📍 Focus My Location</button>
+  </div>
+  <div id="mapShell" class="map-shell">
+    <div id="map"></div>
+  </div>
+
+  <div id="addNewInstitutionCard" class="add-new-card">
+    <div style="font-size:1.15rem; margin-bottom:8px;">Add New Institution</div>
+    <div class="small-muted">Use this only when the institution is not available in the assigned list.</div>
+    <button type="button" onclick="openNewInstitutionForm()">+ ADD NEW INSTITUTION</button>
+  </div>
+
+  <div id="institutions"></div>
+</div>
+
+<div id="formModal">
+  <div id="formBox">
+    <h3>Institution Onboarding Form</h3>
+    <form id="auditForm">
+      <input type="hidden" id="Row_Number">
+      <input type="hidden" id="Source_Sheet_Name">
+      <input type="hidden" id="Is_New_Institution">
+      <input type="hidden" id="Region">
+      <input type="hidden" id="State">
+      <input type="hidden" id="District">
+      <input type="hidden" id="Institution_Type">
+      <input type="hidden" id="Institution_Name">
+      <input type="hidden" id="Pincode">
+      <input type="hidden" id="Lat">
+      <input type="hidden" id="Long">
+      <input type="hidden" id="SDE_Name">
+      <input type="hidden" id="Submission_Time">
+      <input type="hidden" id="Live_Lat">
+      <input type="hidden" id="Live_Long">
+      <input type="hidden" id="Distance">
+      <input type="hidden" id="Geofence_Status">
+      <input type="hidden" id="Institution_Photo">
+      <input type="hidden" id="Counter_Details_JSON">
+      <input type="hidden" id="Opposite_Counter_Details_JSON">
+
+      <h3>A. Institution Details</h3>
+      <label>Institution Name</label><input type="text" id="Institution_Name_display" readonly>
+      <label>Institution Type</label><input type="text" id="Institution_Type_display" readonly>
+      <label>Region</label><input type="text" id="Region_display" readonly>
+      <label>State</label><input type="text" id="State_display" readonly>
+      <label>District</label><input type="text" id="District_display" readonly>
+      <label>Pincode</label><input type="text" id="Pincode_display" readonly>
+      <label>SDE Name</label><input type="text" id="SDE_Name_display" readonly>
+      <label>Date & Time</label><input type="text" id="Submission_Time_display" readonly>
+      <label>Live Lat</label><input type="text" id="Live_Lat_display" readonly>
+      <label>Live Long</label><input type="text" id="Live_Long_display" readonly>
+      <label>Distance / Geofencing</label><input type="text" id="Geofence_Status_display" readonly>
+
+      <div class="camera-block" id="institutionPhotoBlock">
+        <h4>Institution Photo *</h4>
+        <button type="button" onclick="triggerFile('Institution_Photo_File')">Open Camera</button>
+        <input id="Institution_Photo_File" class="hidden-file" type="file" accept="image/*" capture="environment">
+        <img id="Institution_Photo_Preview" class="preview">
+      </div>
+
+      <h3>B. Institution Status</h3>
+      <label>Is institution open or permanently closed? *</label>
+      <div class="radio-group">
+        <input type="radio" name="Institution_Open_Status" id="instOpen" value="Open" onchange="toggleInstitutionOpenFlow()"><label for="instOpen">Open</label>
+        <input type="radio" name="Institution_Open_Status" id="instClosed" value="Permanently Closed" onchange="toggleInstitutionOpenFlow()"><label for="instClosed">Permanently Closed</label>
+      </div>
+
+      <div id="institutionOpenOnlyFlow">
+      <h3>C. Entry Details</h3>
+      <label>Entry Allowed? *</label>
+      <div class="radio-group">
+        <input type="radio" name="Entry_Allowed" id="entryYes" value="Yes"><label for="entryYes">Yes</label>
+        <input type="radio" name="Entry_Allowed" id="entryNo" value="No"><label for="entryNo">No</label>
+      </div>
+
+      <div id="entryNoReasonBox" style="display:none;">
+        <label>If No, reason *</label>
+        <textarea id="Entry_Not_Allowed_Reason" placeholder="Enter reason"></textarea>
+      </div>
+
+      <div id="entryYesFlow" style="display:none;">
+        <h3>D. MRP Counter Availability</h3>
+        <label>MRP Counter Available? *</label>
+        <div class="radio-group">
+          <input type="radio" name="MRP_Counter_Availability" id="mrpYes" value="Yes"><label for="mrpYes">Yes</label>
+          <input type="radio" name="MRP_Counter_Availability" id="mrpNo" value="No"><label for="mrpNo">No</label>
+        </div>
+
+        <div id="mrpYesFlow" style="display:none;">
+          <label>Number of Counters *</label>
+          <input type="number" id="Number_of_Counters" min="1" step="1" placeholder="Example: 4">
+          <div id="counterContainer"></div>
+        </div>
+      </div>
+
+      <div id="oppositeMrpSection">
+        <h3>D1. MRP Counter Availability Opposite to Institution</h3>
+        <label>MRP Counter Available Opposite to Institution? *</label>
+        <div class="radio-group">
+          <input type="radio" name="MRP_Counter_Availability_Opposite_Institution" id="oppMrpYes" value="Yes"><label for="oppMrpYes">Yes</label>
+          <input type="radio" name="MRP_Counter_Availability_Opposite_Institution" id="oppMrpNo" value="No"><label for="oppMrpNo">No</label>
+        </div>
+
+        <div id="oppMrpYesFlow" style="display:none;">
+          <label>Number of Opposite Counters *</label>
+          <input type="number" id="Number_of_Opposite_Counters" min="1" step="1" placeholder="Example: 2">
+          <div id="oppositeCounterContainer"></div>
+        </div>
+      </div>
+
+      </div>
+
+      <label>Remarks</label>
+      <textarea id="Remarks" placeholder="Write remarks..."></textarea>
+      <div id="formError" class="error-msg"></div>
+      <button type="submit" class="btn-success">SUBMIT</button>
+      <button type="button" class="btn-secondary" onclick="closeForm()">CANCEL</button>
+    </form>
+  </div>
+</div>
+
+
+<div id="newInstitutionModal">
+  <div id="formBox">
+    <h3>Add New Institution</h3>
+    <form id="newInstitutionForm">
+      <label>SDE Name</label>
+      <input type="text" id="New_SDE_Name" readonly>
+
+      <label>Region *</label>
+      <input type="text" id="New_Region" list="New_Region_List" placeholder="Type or choose region">
+      <datalist id="New_Region_List"></datalist>
+
+      <label>State *</label>
+      <input type="text" id="New_State" list="New_State_List" placeholder="Type or choose state">
+      <datalist id="New_State_List"></datalist>
+
+      <label>District *</label>
+      <input type="text" id="New_District" list="New_District_List" placeholder="Type or choose district">
+      <datalist id="New_District_List"></datalist>
+
+      <label>Pincode *</label>
+      <input type="text" id="New_Pincode" list="New_Pincode_List" placeholder="Type or choose pincode" inputmode="numeric">
+      <datalist id="New_Pincode_List"></datalist>
+
+      <label>Institution Type *</label>
+      <input type="text" id="New_Institution_Type" placeholder="Example: Hospitals">
+
+      <label>Institution Name *</label>
+      <input type="text" id="New_Institution_Name" placeholder="Enter institution name">
+
+      <label>Lat *</label>
+      <input type="text" id="New_Lat" placeholder="Latitude">
+
+      <label>Long *</label>
+      <input type="text" id="New_Long" placeholder="Longitude">
+
+      <button type="button" class="btn-secondary" onclick="fillNewInstitutionCurrentLocation()">Use Current Location</button>
+      <div id="newInstitutionError" class="error-msg"></div>
+      <button type="submit" class="btn-success">SAVE NEW INSTITUTION</button>
+      <button type="button" class="btn-secondary" onclick="closeNewInstitutionForm()">CANCEL</button>
+    </form>
+  </div>
+</div>
+
+
+<div id="successOverlay">
+  <div class="success-card">
+    <div class="success-graffiti">SAVED!</div>
+    <div id="successMessage" class="success-sub">Institution onboarding saved successfully.</div>
+    <button type="button" onclick="hideSuccessPopup()">CONTINUE</button>
+  </div>
+</div>
+
+<div id="uploadOverlay">
+  <div id="uploadBox"><div class="spinner"></div><div>Uploading photos & saving onboarding...</div></div>
+</div>
+
+<div id="cameraModal" style="display:none;position:fixed;inset:0;background:#111827;z-index:7000;align-items:center;justify-content:center;padding:12px"><div style="width:min(100%,520px);color:white"><h3>Live Camera</h3><video id="liveCamera" autoplay muted playsinline style="width:100%;max-height:65vh;object-fit:contain"></video><button id="captureBtn" type="button" disabled onclick="capturePhoto()">CAPTURE PHOTO</button><button type="button" class="btn-secondary" onclick="stopCamera()">CANCEL</button></div></div>
+<script>
+
+  const API_URL = "PASTE_APPS_SCRIPT_EXEC_URL_HERE";
+  function apiRunner(success, failure) {
+    const runner = {
+      withSuccessHandler: fn => apiRunner(fn, failure),
+      withFailureHandler: fn => apiRunner(success, fn)
+    };
+    ["getLoginMetadata", "getSheetDataForSdeFast", "getCounterStatusSummaryForDashboard", "updateInstitutionRow", "addNewInstitution"].forEach(method => {
+      runner[method] = async (...args) => {
+        try {
+          if (!API_URL.startsWith("https://script.google.com/")) throw new Error("Configure API_URL in index.html first.");
+          let key = sessionStorage.getItem("institutionApiKey");
+          if (!key) { key = prompt("Enter your institution app access key"); if (!key) throw new Error("Access key required."); sessionStorage.setItem("institutionApiKey", key); }
+          const response = await fetch(API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=UTF-8"}, body:JSON.stringify({method,args,key}), redirect:"follow", credentials:"omit"});
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          const result = await response.json();
+          if (!result.ok) { if (result.error === "Unauthorized") sessionStorage.removeItem("institutionApiKey"); throw new Error(result.error); }
+          if (success) success(result.data);
+        } catch (err) { if (failure) failure(err); else showDebug(err.message); }
+      };
+    });
+    return runner;
+  }
+
+  var loginMetadata = { sdes: [] };
+  var appStarted = false;
+  var lastDataLoadedFromCache = false;
+  var selectedSde = "";
+  var allInstitutions = [];
+  var sheetData = [];
+  var selectedDistrict = "";
+  var selectedPincode = "";
+  var selectedInstitutionSearch = "";
+  var summaryRequestSeq = 0;
+  var loadingTimer = null;
+  var loadingPercent = 0;
+  var CARD_BATCH_SIZE = 50;
+  var map = null;
+  var institutionMarkers = [];
+  var userLocationMarker = null;
+  var userLocationCircle = null;
+  var userLat = null;
+  var userLng = null;
+  var mapExpanded = false;
+  var savedScrollY = 0;
+  var GEOFENCE_RADIUS_METERS = 5000;
+
+  window.onerror = function(message, source, lineno, colno) {
+    showDebug("JS ERROR: " + message + "\nLine: " + lineno + "\nColumn: " + colno);
+  };
+
+  document.addEventListener("DOMContentLoaded", function() {
+    document.getElementById("continueBtn").addEventListener("click", saveLogin);
+    document.getElementById("districtFilter").addEventListener("change", function() {
+      selectedDistrict = this.value || "";
+      selectedPincode = "";
+      populatePincodeFilter();
+      renderFilteredData();
+    });
+    document.getElementById("pincodeFilter").addEventListener("change", function() {
+      selectedPincode = this.value || "";
+      renderFilteredData();
+    });
+    document.getElementById("institutionSearch").addEventListener("input", function() {
+      selectedInstitutionSearch = this.value || "";
+      renderFilteredData();
+    });
+    document.getElementById("entryYes").addEventListener("change", toggleEntryFlow);
+    document.getElementById("entryNo").addEventListener("change", toggleEntryFlow);
+    document.getElementById("mrpYes").addEventListener("change", toggleMrpFlow);
+    document.getElementById("mrpNo").addEventListener("change", toggleMrpFlow);
+    document.getElementById("oppMrpYes").addEventListener("change", toggleOppositeMrpFlow);
+    document.getElementById("oppMrpNo").addEventListener("change", toggleOppositeMrpFlow);
+    document.getElementById("Number_of_Counters").addEventListener("input", renderCounterBlocks);
+    document.getElementById("Number_of_Opposite_Counters").addEventListener("input", renderOppositeCounterBlocks);
+    document.getElementById("Institution_Photo_File").addEventListener("change", handleInstitutionPhotoChange);
+    document.getElementById("auditForm").addEventListener("submit", submitForm);
+    document.getElementById("newInstitutionForm").addEventListener("submit", submitNewInstitution);
+    loadLoginMetadata();
+  });
+
+  function showDebug(msg) {
+    var box = document.getElementById("debug");
+    box.style.display = "block";
+    box.textContent = msg;
+  }
+
+  function setLoadingProgress(percent, text) {
+    loadingPercent = Math.max(0, Math.min(100, Math.round(percent || 0)));
+    document.getElementById("loading").style.display = "flex";
+    document.getElementById("loadingText").textContent = (text || "LOADING...") + " " + loadingPercent + "%";
+    document.getElementById("loadingBar").style.width = loadingPercent + "%";
+  }
+
+  function startLoadingProgress(text) {
+    stopLoadingProgress(false);
+    setLoadingProgress(1, text || "LOADING...");
+    loadingTimer = setInterval(function() {
+      if (loadingPercent < 90) setLoadingProgress(loadingPercent + 1, text || "LOADING...");
+    }, 100);
+  }
+
+  function stopLoadingProgress(complete) {
+    if (loadingTimer) clearInterval(loadingTimer);
+    loadingTimer = null;
+    if (complete) setLoadingProgress(100, "LOADING...");
+    setTimeout(function() {
+      document.getElementById("loading").style.display = "none";
+    }, complete ? 250 : 0);
+  }
+
+
+  function getLocalCache(key) {
+    try {
+      var text = localStorage.getItem(key);
+      if (!text) return null;
+      var wrapped = JSON.parse(text);
+      if (!wrapped || !wrapped.expiresAt || wrapped.expiresAt < Date.now()) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return wrapped.data || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setLocalCache(key, data, ttlMs) {
+    try {
+      var wrapped = { expiresAt: Date.now() + (ttlMs || 900000), data: data };
+      var text = JSON.stringify(wrapped);
+      // Mobile localStorage generally fails around 5MB. Do not crash the app for large SDE tabs.
+      if (text.length > 4500000) return false;
+      localStorage.setItem(key, text);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getMetadataCacheKey() {
+    return "institutionLoginMetadata_v6";
+  }
+
+  function getSdeDataCacheKey(sde) {
+    return "institutionDataFast_v4_" + normalizeKey(sde || "");
+  }
+
+  function applyLoadedSdePayload(data, fromCache) {
+    data = data || {};
+    allInstitutions = data.institutions || data.outlets || [];
+    sheetData = allInstitutions;
+    lastDataLoadedFromCache = !!fromCache;
+
+    if (!sheetData.length) {
+      if (!fromCache) {
+        document.getElementById("loginScreen").style.display = "flex";
+        showDebug("No rows found for selected SDE: " + selectedSde + "\nCheck the SDE sheet tab and headers.");
+      }
+      return;
+    }
+
+    if (appStarted) {
+      document.getElementById("institutionList").style.display = "block";
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("currentSdeName").textContent = selectedSde;
+      populateDistrictFilter();
+      populatePincodeFilter();
+      renderFilteredData();
+      return;
+    }
+
+    startMainApp();
+  }
+
+  function refreshSelectedSdeDataInBackground() {
+    if (!selectedSde) return;
+    apiRunner()
+      .withSuccessHandler(function(data) {
+        if (!data || !(data.institutions || data.outlets || []).length) return;
+        setLocalCache(getSdeDataCacheKey(selectedSde), data, 15 * 60 * 1000);
+        applyLoadedSdePayload(data, false);
+      })
+      .withFailureHandler(function(err) {
+        console.log("Background refresh failed", err);
+      })
+      .getSheetDataForSdeFast(selectedSde, { skipCounterMetrics: true });
+  }
+
+  function loadLoginMetadata() {
+    var cachedMeta = getLocalCache(getMetadataCacheKey());
+    var saved = localStorage.getItem("institutionSde") || "";
+    var usedCache = false;
+
+    if (cachedMeta && cachedMeta.sdes && cachedMeta.sdes.length) {
+      loginMetadata = cachedMeta;
+      populateSdes();
+      usedCache = true;
+      if (saved && sdeExists(saved)) {
+        selectedSde = saved;
+        loadSelectedSdeData();
+      } else {
+        document.getElementById("loginScreen").style.display = "flex";
+      }
+    } else {
+      document.getElementById("loginScreen").style.display = "none";
+      startLoadingProgress("LOADING SDE LIST...");
+    }
+
+    // Always refresh SDE list once. Cached list makes the first screen instant; server keeps it current.
+    apiRunner()
+      .withSuccessHandler(function(meta) {
+        loginMetadata = meta || { sdes: [] };
+        setLocalCache(getMetadataCacheKey(), loginMetadata, 6 * 60 * 60 * 1000);
+        populateSdes();
+        if (!usedCache) stopLoadingProgress(true);
+
+        var savedNow = localStorage.getItem("institutionSde") || "";
+        if (!appStarted && !selectedSde && savedNow && sdeExists(savedNow)) {
+          selectedSde = savedNow;
+          loadSelectedSdeData();
+        } else if (!appStarted && !selectedSde) {
+          document.getElementById("loginScreen").style.display = "flex";
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (!usedCache) stopLoadingProgress(false);
+        if (!appStarted) document.getElementById("loginScreen").style.display = "flex";
+        showDebug("SERVER ERROR while loading SDE list:\n" + getErr(err));
+      })
+      .getLoginMetadata();
+  }
+
+  function populateSdes() {
+    var sel = document.getElementById("sdeSelect");
+    var sdes = loginMetadata.sdes || [];
+    sel.innerHTML = "";
+    if (!sdes.length) {
+      sel.innerHTML = '<option value="" disabled selected>No SDE names found</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="" disabled selected>Select SDE Name</option>';
+    sdes.forEach(function(sde) {
+      var opt = document.createElement("option");
+      opt.value = sde;
+      opt.textContent = sde;
+      sel.appendChild(opt);
+    });
+  }
+
+  function saveLogin() {
+    var btn = document.getElementById("continueBtn");
+    var sde = document.getElementById("sdeSelect").value;
+    document.getElementById("loginError").style.display = "none";
+    if (!sde) {
+      document.getElementById("loginError").style.display = "block";
+      return;
+    }
+    selectedSde = sde;
+    localStorage.setItem("institutionSde", selectedSde);
+    btn.disabled = true;
+    btn.textContent = "LOADING...";
+    loadSelectedSdeData(function() {
+      btn.disabled = false;
+      btn.textContent = "CONTINUE";
+    });
+  }
+
+  function loadSelectedSdeData(done) {
+    var cacheKey = getSdeDataCacheKey(selectedSde);
+    var cachedData = getLocalCache(cacheKey);
+    var showedCached = false;
+
+    if (cachedData && (cachedData.institutions || cachedData.outlets || []).length) {
+      showedCached = true;
+      applyLoadedSdePayload(cachedData, true);
+      if (typeof done === "function") done();
+    } else {
+      startLoadingProgress("LOADING SDE DATABASE...");
+    }
+
+    apiRunner()
+      .withSuccessHandler(function(data) {
+        data = data || {};
+        setLocalCache(cacheKey, data, 15 * 60 * 1000);
+        if (!showedCached) stopLoadingProgress(true);
+        if (typeof done === "function" && !showedCached) done();
+        applyLoadedSdePayload(data, false);
+      })
+      .withFailureHandler(function(err) {
+        if (!showedCached) {
+          stopLoadingProgress(false);
+          if (typeof done === "function") done();
+          document.getElementById("loginScreen").style.display = "flex";
+          showDebug("SERVER ERROR while loading selected SDE data:\n" + getErr(err));
+        } else {
+          showDebug("Showing cached data. Latest refresh failed:\n" + getErr(err));
+        }
+      })
+      .getSheetDataForSdeFast(selectedSde, { skipCounterMetrics: true });
+  }
+
+  function startMainApp() {
+    appStarted = true;
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("institutionList").style.display = "block";
+    document.getElementById("currentSdeName").textContent = selectedSde;
+    selectedDistrict = "";
+    selectedPincode = "";
+    selectedInstitutionSearch = "";
+    populateDistrictFilter();
+    populatePincodeFilter();
+    document.getElementById("institutionSearch").value = "";
+    initMapBase();
+    renderFilteredData();
+    fetchUserLocationForMap();
+  }
+
+  function logoutUser() {
+    localStorage.removeItem("institutionSde");
+    location.reload();
+  }
+
+  function populateDistrictFilter() {
+    var sel = document.getElementById("districtFilter");
+    var map = {};
+    sheetData.forEach(function(row) {
+      var d = String(row.District || "").trim();
+      var key = normalizeKey(d);
+      if (key && !map[key]) map[key] = d;
+    });
+    var arr = Object.keys(map).map(function(k) { return map[k]; }).sort();
+    sel.innerHTML = '<option value="">All districts</option>';
+    arr.forEach(function(d) {
+      var opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = d;
+      sel.appendChild(opt);
+    });
+  }
+
+  function populatePincodeFilter() {
+    var sel = document.getElementById("pincodeFilter");
+    var map = {};
+    var dKey = normalizeKey(selectedDistrict);
+
+    sheetData.forEach(function(row) {
+      if (dKey && normalizeKey(row.District) !== dKey) return;
+      var p = String(row.Pincode || "").trim();
+      if (p) map[p] = true;
+    });
+
+    var arr = Object.keys(map).sort(function(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); });
+    sel.innerHTML = '<option value="">All pincodes</option>';
+    arr.forEach(function(pin) {
+      var opt = document.createElement("option");
+      opt.value = pin;
+      opt.textContent = pin;
+      sel.appendChild(opt);
+    });
+    sel.value = selectedPincode || "";
+  }
+
+  function getFilteredRows() {
+    var districtKey = normalizeKey(selectedDistrict);
+    var pincodeKey = normalizeKey(selectedPincode);
+    var searchKey = normalizeSearchText(selectedInstitutionSearch);
+    var rows = sheetData.filter(function(r) {
+      if (districtKey && normalizeKey(r.District) !== districtKey) return false;
+      if (pincodeKey && normalizeKey(r.Pincode) !== pincodeKey) return false;
+      if (searchKey) {
+        var haystack = normalizeSearchText([
+          r.Institution_Name,
+          r.Institution_Type,
+          r.District,
+          r.Pincode,
+          r.State,
+          r.Region
+        ].join(" "));
+        if (haystack.indexOf(searchKey) === -1) return false;
+      }
+      return true;
+    });
+
+    rows.forEach(function(row, originalIndex) {
+      row.__originalIndex = originalIndex;
+      row.__distanceMeters = getDistanceMetersForRow(row);
+    });
+
+    rows.sort(function(a, b) {
+      var da = Number.isFinite(a.__distanceMeters) ? a.__distanceMeters : Infinity;
+      var db = Number.isFinite(b.__distanceMeters) ? b.__distanceMeters : Infinity;
+      if (da !== db) return da - db;
+      return (a.__originalIndex || 0) - (b.__originalIndex || 0);
+    });
+
+    return rows;
+  }
+
+  function renderFilteredData() {
+    var rows = getFilteredRows();
+    var visited = rows.filter(function(r) { return String(r.Verified || "").trim() === "Yes"; }).length;
+    var pending = rows.length - visited;
+    var cracked = rows.reduce(function(sum, r) { return sum + Number(r.__Counter_Cracked || 0); }, 0);
+    var followup = rows.reduce(function(sum, r) { return sum + Number(r.__Counter_Followup || 0); }, 0);
+    var alreadyServicing = rows.reduce(function(sum, r) { return sum + Number(r.__Counter_Already_Servicing || 0); }, 0);
+
+    document.getElementById("verificationStats").innerHTML =
+      "Loaded SDE: <b>" + escapeHtml(selectedSde) + "</b> | District: <b>" + escapeHtml(selectedDistrict || "All districts") + "</b> | Pincode: <b>" + escapeHtml(selectedPincode || "All pincodes") + "</b> | Search: <b>" + escapeHtml(selectedInstitutionSearch || "All") + "</b><br>" +
+      "Showing <b>" + rows.length + "</b> / Loaded <b>" + sheetData.length + "</b> institutions." +
+      (lastDataLoadedFromCache ? '<div class="cache-note">Showing cached data instantly. Latest Sheet refresh is running in background.</div>' : '');
+
+    updateSummaryCards(rows.length, visited, pending, cracked, followup, alreadyServicing);
+    refreshCounterStatusCardsFromServer(rows.length, visited, pending);
+
+    renderInstitutionCards(rows);
+    drawMarkers(rows);
+  }
+
+  function updateSummaryCards(total, visited, pending, cracked, followup, alreadyServicing) {
+    document.getElementById("summaryCards").innerHTML =
+      '<div class="stat-card">Total<br>' + total + '</div>' +
+      '<div class="stat-card">Visited<br>' + visited + '</div>' +
+      '<div class="stat-card">Pending<br>' + pending + '</div>' +
+      '<div class="stat-card">Billed<br>' + cracked + '</div>' +
+      '<div class="stat-card">Follow-up<br>' + followup + '</div>' +
+      '<div class="stat-card">Already Servicing<br>' + (alreadyServicing || 0) + '</div>';
+  }
+
+  function refreshCounterStatusCardsFromServer(total, visited, pending) {
+    
+    var seq = ++summaryRequestSeq;
+    apiRunner()
+      .withSuccessHandler(function(summary) {
+        if (seq !== summaryRequestSeq) return;
+        summary = summary || {};
+        updateSummaryCards(
+          total,
+          visited,
+          pending,
+          Number(summary.Cracked || 0),
+          Number(summary.Followup_Required || 0),
+          Number(summary.Already_Servicing || 0)
+        );
+      })
+      .withFailureHandler(function(err) {
+        console.log("Counter status summary failed", err);
+      })
+      .getCounterStatusSummaryForDashboard(selectedSde, selectedDistrict || "", selectedPincode || "");
+  }
+
+  function renderInstitutionCards(rows) {
+    var container = document.getElementById("institutions");
+    container.innerHTML = "";
+    window.__currentRows = rows;
+    if (!rows.length) {
+      container.innerHTML = '<div class="note-box">No institutions found for this filter/search.</div>';
+      return;
+    }
+
+    startLoadingProgress("RENDERING DATA...");
+    var index = 0;
+    function batch() {
+      var frag = document.createDocumentFragment();
+      var end = Math.min(index + CARD_BATCH_SIZE, rows.length);
+      for (; index < end; index++) {
+        var inst = rows[index];
+        var verified = String(inst.Verified || "").trim() === "Yes";
+        var visitStatus = String(inst.__Counter_Status_Display || inst.Visit_Status || "").trim();
+        var crackedCount = Number(inst.__Counter_Cracked || 0);
+        var followupCount = Number(inst.__Counter_Followup || 0);
+        var statusPill = '<div class="pill pill-red">PENDING</div>';
+        if (crackedCount > 0 || visitStatus === "Cracked") statusPill = '<div class="pill pill-green">BILLED COUNTERS: ' + crackedCount + '</div>';
+        else if (followupCount > 0 || visitStatus === "Follow-up required") statusPill = '<div class="pill pill-yellow">FOLLOW-UP COUNTERS: ' + followupCount + '</div>';
+        else if (verified) statusPill = '<div class="pill pill-green">VISITED</div>';
+        var maps = (inst.Lat && inst.Long) ? '<a target="_blank" href="https://www.google.com/maps?q=' + encodeURIComponent(inst.Lat + ',' + inst.Long) + '">Maps</a>' : '';
+        var institutionKeyword = String(inst.Institution_Name || '').trim();
+        var mapsSearch = institutionKeyword
+          ? '<a target="_blank" style="margin-left:10px;" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(institutionKeyword) + '">Search: ' + escapeHtml(institutionKeyword) + '</a>'
+          : '';
+        var card = document.createElement("div");
+        card.className = "institution-card " + (verified ? "verified" : "");
+        card.innerHTML =
+          '<strong style="font-size:1.16rem;">' + escapeHtml(inst.Institution_Name || '-') + '</strong>' +
+          '<div class="pill">No: ' + (index + 1) + '</div>' +
+          '<div class="small-muted">Region: <b>' + escapeHtml(inst.Region || '-') + '</b></div>' +
+          '<div class="small-muted">State: <b>' + escapeHtml(inst.State || '-') + '</b></div>' +
+          '<div class="small-muted">District: <b>' + escapeHtml(inst.District || '-') + '</b></div>' +
+          '<div class="small-muted">Type: <b>' + escapeHtml(inst.Institution_Type || '-') + '</b></div>' +
+          '<div class="small-muted">Pincode: <b>' + escapeHtml(inst.Pincode || '-') + '</b></div>' +
+          '<div class="small-muted">Lat/Long: <b>' + escapeHtml((inst.Lat || '-') + ', ' + (inst.Long || '-')) + '</b> ' + maps + mapsSearch + '</div>' +
+          '<div class="small-muted">Distance: <b>' + escapeHtml(getDistanceText(inst)) + '</b></div>' +
+          statusPill +
+          '<button type="button" style="margin-top:12px;" onclick="openFormByIndex(' + index + ')">' + (verified ? 'RE-VISIT' : 'VISIT') + '</button>';
+        frag.appendChild(card);
+      }
+      container.appendChild(frag);
+      setLoadingProgress(Math.min(99, Math.round((index / rows.length) * 100)), "RENDERING DATA...");
+      if (index < rows.length) setTimeout(batch, 0);
+      else stopLoadingProgress(true);
+    }
+    batch();
+  }
+
+  function openFormByIndex(index) {
+    var rows = window.__currentRows || [];
+    var inst = rows[index];
+    if (!inst) return alert("Institution not found. Refresh and try again.");
+    openForm(inst);
+  }
+
+  function openForm(inst) {
+    document.getElementById("auditForm").reset();
+    document.getElementById("formError").style.display = "none";
+    document.getElementById("entryNoReasonBox").style.display = "none";
+    document.getElementById("entryYesFlow").style.display = "none";
+    document.getElementById("institutionOpenOnlyFlow").style.display = "block";
+    document.getElementById("institutionPhotoBlock").style.display = "block";
+    document.getElementById("mrpYesFlow").style.display = "none";
+    clearRadios("Institution_Open_Status");
+    document.getElementById("counterContainer").innerHTML = "";
+    document.getElementById("oppositeCounterContainer").innerHTML = "";
+    document.getElementById("Number_of_Opposite_Counters").value = "";
+    document.getElementById("oppMrpYesFlow").style.display = "none";
+    document.getElementById("Institution_Photo_Preview").style.display = "none";
+    document.getElementById("Institution_Photo_Preview").src = "";
+
+    setValue("Row_Number", inst.__rowNumber || "");
+    setValue("Source_Sheet_Name", inst.__sourceSheetName || selectedSde || "");
+    setValue("Is_New_Institution", inst.__isNewInstitution ? "Yes" : "");
+    setValue("Region", inst.Region || "");
+    setValue("State", inst.State || "");
+    setValue("District", inst.District || "");
+    setValue("Institution_Type", inst.Institution_Type || "");
+    setValue("Institution_Name", inst.Institution_Name || "");
+    setValue("Pincode", inst.Pincode || "");
+    setValue("Lat", inst.Lat || "");
+    setValue("Long", inst.Long || "");
+    setValue("SDE_Name", inst.SDE_Name || selectedSde || "");
+
+    setValue("Region_display", inst.Region || "");
+    setValue("State_display", inst.State || "");
+    setValue("District_display", inst.District || "");
+    setValue("Institution_Type_display", inst.Institution_Type || "");
+    setValue("Institution_Name_display", inst.Institution_Name || "");
+    setValue("Pincode_display", inst.Pincode || "");
+    setValue("SDE_Name_display", inst.SDE_Name || selectedSde || "");
+
+    var now = new Date().toLocaleString();
+    setValue("Submission_Time", now);
+    setValue("Submission_Time_display", now);
+    setValue("Live_Lat", "");
+    setValue("Live_Long", "");
+    setValue("Live_Lat_display", "");
+    setValue("Live_Long_display", "");
+    setValue("Distance", "");
+    setValue("Geofence_Status", "");
+    setValue("Geofence_Status_display", "");
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        setValue("Live_Lat", pos.coords.latitude.toFixed(8));
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        setValue("Live_Long", pos.coords.longitude.toFixed(8));
+        setValue("Live_Lat_display", pos.coords.latitude.toFixed(8));
+        setValue("Live_Long_display", pos.coords.longitude.toFixed(8));
+        updateUserLocationOnMap(false);
+        updateGeofenceForInstitution(inst);
+      }, function() {
+        setValue("Live_Lat", "location denied");
+        setValue("Live_Long", "location denied");
+        setValue("Live_Lat_display", "location denied");
+        setValue("Live_Long_display", "location denied");
+        setValue("Geofence_Status_display", "Location denied - geofencing not checked");
+      }, { enableHighAccuracy:true, timeout:12000 });
+    }
+
+    lockBodyScroll();
+    document.getElementById("formModal").style.display = "block";
+    document.getElementById("formModal").scrollTop = 0;
+  }
+
+  function closeForm() {
+    stopCamera();
+    document.getElementById("auditForm").reset();
+    document.getElementById("Institution_Photo_Preview").removeAttribute("src");
+    document.getElementById("counterContainer").innerHTML = "";
+    document.getElementById("oppositeCounterContainer").innerHTML = "";
+    document.getElementById("formModal").style.display = "none";
+    unlockBodyScroll();
+  }
+
+  function toggleEntryFlow() {
+    var entry = getRadioValue("Entry_Allowed");
+    document.getElementById("entryNoReasonBox").style.display = entry === "No" ? "block" : "none";
+    document.getElementById("entryYesFlow").style.display = entry === "Yes" ? "block" : "none";
+
+    if (entry !== "Yes") {
+      clearRadios("MRP_Counter_Availability");
+      document.getElementById("mrpYesFlow").style.display = "none";
+      document.getElementById("Number_of_Counters").value = "";
+      document.getElementById("counterContainer").innerHTML = "";
+    }
+
+
+    if (entry !== "No") document.getElementById("Entry_Not_Allowed_Reason").value = "";
+    toggleMrpFlow();
+  }
+
+  function toggleMrpFlow() {
+    var entry = getRadioValue("Entry_Allowed");
+    var mrp = getRadioValue("MRP_Counter_Availability");
+    document.getElementById("mrpYesFlow").style.display = mrp === "Yes" ? "block" : "none";
+
+    if (mrp !== "Yes") {
+      document.getElementById("Number_of_Counters").value = "";
+      document.getElementById("counterContainer").innerHTML = "";
+    }
+
+  }
+
+  function toggleOppositeMrpFlow() {
+    var opp = getRadioValue("MRP_Counter_Availability_Opposite_Institution");
+    document.getElementById("oppMrpYesFlow").style.display = opp === "Yes" ? "block" : "none";
+    if (opp !== "Yes") {
+      document.getElementById("Number_of_Opposite_Counters").value = "";
+      document.getElementById("oppositeCounterContainer").innerHTML = "";
+    }
+  }
+
+  function renderCounterBlocks() {
+    renderCounterBlocksForContainer(
+      "Number_of_Counters",
+      "counterContainer",
+      "counterPhoto_",
+      "Counter / Outlet ",
+      "main"
+    );
+  }
+
+
+  function renderOppositeCounterBlocks() {
+    renderCounterBlocksForContainer(
+      "Number_of_Opposite_Counters",
+      "oppositeCounterContainer",
+      "oppositeCounterPhoto_",
+      "Opposite Counter / Outlet ",
+      "opposite"
+    );
+  }
+
+  function renderCounterBlocksForContainer(countInputId, containerId, photoPrefix, titlePrefix, namePrefix) {
+    var count = Number(document.getElementById(countInputId).value || 0);
+    var container = document.getElementById(containerId);
+    container.innerHTML = "";
+    if (!count || count <= 0) return;
+    if (count > 50) {
+      showFormError("Counter count too high. Enter a realistic number.");
+      return;
+    }
+    for (var i = 1; i <= count; i++) {
+      var photoId = photoPrefix + i;
+      var visitName = namePrefix + "_counter_visit_" + i;
+      var crackedId = visitName + "_cracked";
+      var followId = visitName + "_followup";
+      var alreadyId = visitName + "_already";
+      var block = document.createElement("div");
+      block.className = "counter-block";
+      block.dataset.counterNo = i;
+      block.innerHTML =
+        '<div class="counter-title">' + titlePrefix + i + '</div>' +
+        '<label>MRP Counter Status *</label>' +
+        '<select class="counterStatus" onchange="toggleCounterMandatoryFields(this)"><option value="" disabled selected>Select status</option><option value="Open">Open</option><option value="Temporary Closed">Temporary Closed</option><option value="Closed">Closed</option></select>' +
+        '<div class="counterOptionalFields">' +
+          '<label>Outlet Name <span class="openReq">*</span></label><input type="text" class="counterOutletName" placeholder="Enter outlet name">' +
+          '<label>Owner Contact Number <span class="openReq">*</span></label><input type="tel" class="counterOwnerContact" maxlength="10" inputmode="numeric" placeholder="10 digit owner contact number">' +
+          '<label>Number of Visi cooler doors <span class="openReq">*</span></label><input type="number" class="counterVisiCoolerDoors" min="0" step="1" placeholder="Enter number of doors">' +
+          '<label>Counter Result <span class="openReq">*</span></label>' +
+          '<div class="radio-group counterVisitGroup">' +
+            '<input type="radio" class="Counter_Visit_Status" name="' + visitName + '" id="' + crackedId + '" value="Cracked" onchange="toggleCounterResultFields(this)"><label for="' + crackedId + '">Billed</label>' +
+            '<input type="radio" class="Counter_Visit_Status" name="' + visitName + '" id="' + followId + '" value="Follow-up required" onchange="toggleCounterResultFields(this)"><label for="' + followId + '">Follow-up Required</label>' +
+            '<input type="radio" class="Counter_Visit_Status" name="' + visitName + '" id="' + alreadyId + '" value="Already Servicing" onchange="toggleCounterResultFields(this)"><label for="' + alreadyId + '">Already Servicing</label>' +
+          '</div>' +
+          '<div class="crackedExtraBox" style="display:none;"><label>Order Value *</label><input type="number" class="counterOrderValue" min="0" step="0.01" placeholder="Enter order value"></div>' +
+          '<div class="alreadyServicingExtraBox" style="display:none;"><label>Outlet Name as Per SSFA *</label><input type="text" class="counterOutletNameAsPerSSFA" placeholder="Enter outlet name as per SSFA"><label>Tagged Salesman Name *</label><input type="text" class="counterTaggedSalesmanName" placeholder="Enter tagged salesman name"></div>' +
+          '<label>Admin-run or Individual/Chain Store <span class="openReq">*</span></label>' +
+          '<select class="counterOwnershipType"><option value="" disabled selected>Select type</option><option value="Admin-run">Admin-run</option><option value="Individual Store">Individual Store</option><option value="Chain Store">Chain Store</option></select>' +
+          '<div class="camera-block"><h4>Outlet Photo <span class="openReq">*</span></h4><button type="button" onclick="triggerFile(\'' + photoId + '\')">Open Camera</button><input id="' + photoId + '" class="hidden-file counterPhotoInput" type="file" accept="image/*" capture="environment"><img class="preview counterPhotoPreview"></div>' +
+        '</div>';
+      container.appendChild(block);
+      bindCounterPhotoInput(block.querySelector(".counterPhotoInput"), block.querySelector(".counterPhotoPreview"));
+    }
+  }
+
+  function toggleCounterMandatoryFields(selectEl) {
+    var block = selectEl.closest(".counter-block");
+    if (!block) return;
+    var isOpen = selectEl.value === "Open";
+    var reqLabels = block.querySelectorAll(".openReq");
+    reqLabels.forEach(function(el) { el.style.display = isOpen ? "inline" : "none"; });
+    block.classList.toggle("counter-open", isOpen);
+  }
+
+  function toggleCounterResultFields(inputEl) {
+    var block = inputEl.closest(".counter-block");
+    if (!block) return;
+    var status = getCounterVisitStatus(block);
+    var crackedBox = block.querySelector(".crackedExtraBox");
+    var alreadyBox = block.querySelector(".alreadyServicingExtraBox");
+    if (crackedBox) crackedBox.style.display = status === "Cracked" ? "block" : "none";
+    if (alreadyBox) alreadyBox.style.display = status === "Already Servicing" ? "block" : "none";
+    if (status !== "Cracked") {
+      var orderEl = block.querySelector(".counterOrderValue");
+      if (orderEl) orderEl.value = "";
+    }
+    if (status !== "Already Servicing") {
+      var ssfaEl = block.querySelector(".counterOutletNameAsPerSSFA");
+      var salesEl = block.querySelector(".counterTaggedSalesmanName");
+      if (ssfaEl) ssfaEl.value = "";
+      if (salesEl) salesEl.value = "";
+    }
+  }
+
+  let cameraStream = null, cameraTarget = null, cameraBusy = false, cameraGeneration = 0;
+  function stopCamera() {
+    cameraGeneration++;
+    if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null; cameraTarget = null;
+    const video = document.getElementById("liveCamera"); video.srcObject = null;
+    document.getElementById("cameraModal").style.display = "none";
+    document.getElementById("captureBtn").disabled = true;
+  }
+  async function triggerFile(id) {
+    if (cameraBusy || cameraTarget) return;
+    const input = document.getElementById(id); if (!input) return;
+    cameraTarget = input;
+    const generation = ++cameraGeneration;
+    document.getElementById("cameraModal").style.display = "flex";
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Use Chrome or Safari over HTTPS.");
+      const stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:"environment"},width:{ideal:960},height:{ideal:720},frameRate:{ideal:15,max:24}}});
+      if (generation !== cameraGeneration) { stream.getTracks().forEach(t=>t.stop()); return; }
+      cameraStream = stream;
+      const video = document.getElementById("liveCamera"); video.srcObject = stream; await video.play();
+      if (generation === cameraGeneration) document.getElementById("captureBtn").disabled = false;
+    } catch(e) { if (generation === cameraGeneration) { stopCamera(); showFormError("Camera unavailable: " + e.message); } }
+  }
+  async function capturePhoto() {
+    if (!cameraTarget || cameraBusy) return;
+    const input = cameraTarget, video = document.getElementById("liveCamera");
+    if (!video.videoWidth) return;
+    cameraBusy = true;
+    const canvas = document.createElement("canvas");
+    try {
+      let scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext("2d"); ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      stopCamera();
+      const lines = [val("Institution_Name") || "N/A", selectedSde + " | " + new Date().toLocaleString(), val("Geofence_Status") || "Geo N/A"];
+      const font = Math.max(12, Math.round(canvas.width * .025));
+      ctx.font = "bold " + font + "px Arial"; ctx.fillStyle = "rgba(0,0,0,.7)";
+      ctx.fillRect(0,canvas.height-font*4,canvas.width,font*4);
+      ctx.fillStyle = "white"; lines.forEach((line,i)=>ctx.fillText(line,8,canvas.height-font*(3-i),canvas.width-16));
+      let quality = .62, data;
+      do { data = canvas.toDataURL("image/jpeg",quality); quality -= .1; } while(data.length > 160000 && quality >= .2);
+      if (data.length > 160000) throw new Error("Photo too large; please retake.");
+      const preview = input.id === "Institution_Photo_File" ? document.getElementById("Institution_Photo_Preview") : input.closest(".camera-block").querySelector("img");
+      if (input.id === "Institution_Photo_File") setValue("Institution_Photo",data);
+      preview.src = data; preview.style.display = "block";
+    } catch(e) { showFormError(e.message); }
+    finally { stopCamera(); canvas.width = canvas.height = 0; cameraBusy = false; }
+  }
+  function handleInstitutionPhotoChange() {}
+  function bindCounterPhotoInput() {}
+  window.addEventListener("pagehide", stopCamera);
+
+  function toggleInstitutionOpenFlow() {
+    var status = getRadioValue("Institution_Open_Status");
+    var closed = status === "Permanently Closed";
+    document.getElementById("institutionOpenOnlyFlow").style.display = closed ? "none" : "block";
+    document.getElementById("institutionPhotoBlock").style.display = closed ? "none" : "block";
+    if (closed) {
+      document.querySelectorAll('input[name="Entry_Allowed"], input[name="MRP_Counter_Availability"], input[name="MRP_Counter_Availability_Opposite_Institution"]').forEach(function(r) { r.checked = false; });
+      document.getElementById("Entry_Not_Allowed_Reason").value = "";
+      document.getElementById("Number_of_Counters").value = "";
+      document.getElementById("Number_of_Opposite_Counters").value = "";
+      document.getElementById("counterContainer").innerHTML = "";
+      document.getElementById("oppositeCounterContainer").innerHTML = "";
+      document.getElementById("entryNoReasonBox").style.display = "none";
+      document.getElementById("entryYesFlow").style.display = "none";
+      document.getElementById("mrpYesFlow").style.display = "none";
+      document.getElementById("oppMrpYesFlow").style.display = "none";
+      setValue("Institution_Photo", "");
+      var preview = document.getElementById("Institution_Photo_Preview");
+      if (preview) { preview.src = ""; preview.style.display = "none"; }
+    }
+  }
+
+  function submitForm(e) {
+    e.preventDefault();
+    document.getElementById("formError").style.display = "none";
+
+    var institutionOpenStatus = getRadioValue("Institution_Open_Status");
+    if (!institutionOpenStatus) return showFormError("Institution open / permanently closed status is required.");
+
+    var institutionPhoto = document.getElementById("Institution_Photo").value;
+    var remarksValue = document.getElementById("Remarks").value.trim();
+
+    if (institutionOpenStatus === "Permanently Closed") {
+      if (!remarksValue) return showFormError("Remarks are required when institution is permanently closed.");
+    } else {
+      if (!String(institutionPhoto || "").startsWith("data:image")) return showFormError("Institution photo is mandatory.");
+    }
+
+    var entryAllowed = getRadioValue("Entry_Allowed");
+    if (institutionOpenStatus !== "Permanently Closed" && !entryAllowed) return showFormError("Entry allowed status is required.");
+
+    var entryReason = document.getElementById("Entry_Not_Allowed_Reason").value.trim();
+    if (institutionOpenStatus !== "Permanently Closed" && entryAllowed === "No" && !entryReason) return showFormError("Reason is required when entry is not allowed.");
+
+    var mrpAvailability = getRadioValue("MRP_Counter_Availability");
+    var numberOfCounters = document.getElementById("Number_of_Counters").value.trim();
+    var oppositeMrpAvailability = getRadioValue("MRP_Counter_Availability_Opposite_Institution");
+    var numberOfOppositeCounters = document.getElementById("Number_of_Opposite_Counters").value.trim();
+    var counterRows = [];
+    var oppositeCounterRows = [];
+
+    if (institutionOpenStatus !== "Permanently Closed") {
+      if (entryAllowed === "Yes") {
+        if (!mrpAvailability) return showFormError("MRP counter availability is required.");
+        if (mrpAvailability === "Yes") {
+          if (!numberOfCounters || Number(numberOfCounters) <= 0) return showFormError("Number of counters is required.");
+          counterRows = collectCounterRows();
+          var mainErr = validateCounterRows(counterRows, Number(numberOfCounters), "counter");
+          if (mainErr) return showFormError(mainErr);
+        }
+      }
+
+      if (!oppositeMrpAvailability) return showFormError("Opposite institution MRP counter availability is required.");
+      if (oppositeMrpAvailability === "Yes") {
+        if (!numberOfOppositeCounters || Number(numberOfOppositeCounters) <= 0) return showFormError("Number of opposite counters is required.");
+        oppositeCounterRows = collectCounterRowsFromContainer("oppositeCounterContainer");
+        var oppErr = validateCounterRows(oppositeCounterRows, Number(numberOfOppositeCounters), "opposite counter");
+        if (oppErr) return showFormError(oppErr);
+      }
+    } else {
+      entryAllowed = "";
+      entryReason = "";
+      mrpAvailability = "";
+      oppositeMrpAvailability = "";
+      numberOfCounters = "";
+      numberOfOppositeCounters = "";
+      counterRows = [];
+      oppositeCounterRows = [];
+    }
+
+    var formData = {
+      __rowNumber: val("Row_Number"),
+      __sourceSheetName: val("Source_Sheet_Name"),
+      __isNewInstitution: val("Is_New_Institution"),
+      Region: val("Region"),
+      State: val("State"),
+      District: val("District"),
+      Institution_Type: val("Institution_Type"),
+      Institution_Name: val("Institution_Name"),
+      Pincode: val("Pincode"),
+      Lat: val("Lat"),
+      Long: val("Long"),
+      SDE_Name: val("SDE_Name"),
+      Submission_Time: val("Submission_Time"),
+      Live_Lat: val("Live_Lat"),
+      Live_Long: val("Live_Long"),
+      Distance: val("Distance"),
+      Geofence_Status: val("Geofence_Status"),
+      Institution_Photo: institutionPhoto,
+      Institution_Open_Status: institutionOpenStatus,
+      Entry_Allowed: entryAllowed,
+      Entry_Not_Allowed_Reason: entryReason,
+      MRP_Counter_Availability: mrpAvailability,
+      MRP_Counter_Availability_Opposite_Institution: oppositeMrpAvailability,
+      Number_of_Counters: numberOfCounters,
+      Counter_Details_JSON: JSON.stringify(counterRows),
+      Number_of_Opposite_Counters: numberOfOppositeCounters,
+      Opposite_Counter_Details_JSON: JSON.stringify(oppositeCounterRows),
+      Visit_Status: "Counter level only",
+      Remarks: remarksValue
+    };
+
+    showOverlay(true);
+    apiRunner()
+      .withSuccessHandler(function(msg) {
+        showOverlay(false);
+        if (institutionOpenStatus === "Open") {
+          downloadOfflineBackup(formData, counterRows, oppositeCounterRows);
+        }
+        markSubmittedInstitutionLocally(formData);
+        closeForm();
+        renderFilteredData();
+        showSuccessPopup(msg || "Institution onboarding saved successfully.");
+        refreshSelectedSdeDataInBackground();
+      })
+      .withFailureHandler(function(err) {
+        showOverlay(false);
+        alert("Error: " + getErr(err));
+      })
+      .updateInstitutionRow(formData);
+  }
+
+
+  function markSubmittedInstitutionLocally(formData) {
+    try {
+      var rowNumber = String(formData.__rowNumber || "");
+      var sourceSheet = normalizeKey(formData.__sourceSheetName || selectedSde || "");
+      var matched = false;
+      (sheetData || []).forEach(function(row) {
+        if (rowNumber && String(row.__rowNumber || "") === rowNumber && normalizeKey(row.__sourceSheetName || "") === sourceSheet) {
+          row.Verified = "Yes";
+          row.Visit_Status = formData.Visit_Status || "Counter level only";
+          row.Institution_Open_Status = formData.Institution_Open_Status || row.Institution_Open_Status || "";
+          matched = true;
+        }
+      });
+      if (!matched && formData.__isNewInstitution === "Yes") return;
+      setLocalCache(getSdeDataCacheKey(selectedSde), { institutions: sheetData, outlets: sheetData, cacheBuiltAt: new Date().toISOString() }, 15 * 60 * 1000);
+    } catch (e) {
+      console.warn("Local submitted row update failed", e);
+    }
+  }
+
+  function showSuccessPopup(message) {
+    var overlay = document.getElementById("successOverlay");
+    var msg = document.getElementById("successMessage");
+    if (msg) msg.textContent = message || "Saved successfully.";
+    if (overlay) overlay.style.display = "flex";
+    setTimeout(function() { hideSuccessPopup(); }, 1600);
+  }
+
+  function hideSuccessPopup() {
+    var overlay = document.getElementById("successOverlay");
+    if (overlay) overlay.style.display = "none";
+  }
+
+  function downloadOfflineBackup(formData, counterRows, oppositeCounterRows) {
+    try {
+      var cleanForm = Object.assign({}, formData || {});
+      delete cleanForm.Institution_Photo;
+      delete cleanForm.Counter_Details_JSON;
+      delete cleanForm.Opposite_Counter_Details_JSON;
+      cleanForm.Institution_Photo_Captured = formData && String(formData.Institution_Photo || "").startsWith("data:image") ? "Yes" : "No";
+      cleanForm.Backup_Downloaded_At = new Date().toLocaleString();
+
+      var institutionRows = Object.keys(cleanForm).map(function(key) {
+        return { Field: key, Value: cleanForm[key] };
+      });
+
+      var mainRows = (counterRows || []).map(function(r) {
+        return {
+          Counter_No: r.counterNo || "",
+          Counter_Status: r.counterStatus || "",
+          Outlet_Name: r.outletName || "",
+          Owner_Contact_Number: r.ownerContactNumber || "",
+          Number_of_Visi_Cooler_Doors: r.visiCoolerDoors || "",
+          Counter_Visit_Status: r.Counter_Visit_Status || "",
+          Order_Value: r.orderValue || "",
+          Outlet_Name_As_Per_SSFA: r.outletNameAsPerSSFA || "",
+          Tagged_Salesman_Name: r.taggedSalesmanName || "",
+          Ownership_Type: r.ownershipType || "",
+          Outlet_Photo_Captured: String(r.outletPhoto || "").startsWith("data:image") ? "Yes" : "No"
+        };
+      });
+
+      var oppositeRows = (oppositeCounterRows || []).map(function(r) {
+        return {
+          Counter_No: r.counterNo || "",
+          Counter_Status: r.counterStatus || "",
+          Outlet_Name: r.outletName || "",
+          Owner_Contact_Number: r.ownerContactNumber || "",
+          Number_of_Visi_Cooler_Doors: r.visiCoolerDoors || "",
+          Counter_Visit_Status: r.Counter_Visit_Status || "",
+          Order_Value: r.orderValue || "",
+          Outlet_Name_As_Per_SSFA: r.outletNameAsPerSSFA || "",
+          Tagged_Salesman_Name: r.taggedSalesmanName || "",
+          Ownership_Type: r.ownershipType || "",
+          Outlet_Photo_Captured: String(r.outletPhoto || "").startsWith("data:image") ? "Yes" : "No"
+        };
+      });
+
+      var filename = "Institution_Backup_" + safeFileName(formData.Institution_Name || "institution") + "_" + new Date().toISOString().slice(0,10) + ".xlsx";
+
+      if (window.XLSX && XLSX.utils && XLSX.writeFile) {
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(institutionRows), "Institution_Info");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mainRows.length ? mainRows : [{ Note: "No main MRP counters entered" }]), "MRP_Counters");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(oppositeRows.length ? oppositeRows : [{ Note: "No opposite MRP counters entered" }]), "Opposite_MRP_Counters");
+        XLSX.writeFile(wb, filename);
+        return;
+      }
+
+      var csv = "Section,Field,Value\n" + institutionRows.map(function(r) {
+        return ["Institution_Info", r.Field, r.Value].map(csvEscape).join(",");
+      }).join("\n");
+      downloadTextFile(filename.replace(/\.xlsx$/i, ".csv"), csv, "text/csv;charset=utf-8;");
+    } catch (e) {
+      console.warn("Offline backup download failed", e);
+    }
+  }
+
+  function safeFileName(text) {
+    return String(text || "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/_+/g, "_")
+      .substring(0, 80) || "institution";
+  }
+
+  function csvEscape(value) {
+    var s = String(value === undefined || value === null ? "" : value);
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function downloadTextFile(filename, text, mimeType) {
+    var blob = new Blob([text], { type: mimeType || "text/plain" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function collectCounterRows() {
+    return collectCounterRowsFromContainer("counterContainer");
+  }
+
+  function collectCounterRowsFromContainer(containerId) {
+    var rows = [];
+    document.querySelectorAll("#" + containerId + " .counter-block").forEach(function(block) {
+      var statusEl = block.querySelector(".counterStatus");
+      var phoneEl = block.querySelector(".counterOwnerContact");
+      rows.push({
+        counterNo: block.dataset.counterNo || "",
+        counterStatus: statusEl ? statusEl.value : "",
+        outletName: block.querySelector(".counterOutletName") ? block.querySelector(".counterOutletName").value.trim() : "",
+        ownerContactNumber: phoneEl ? phoneEl.value.trim() : "",
+        visiCoolerDoors: block.querySelector(".counterVisiCoolerDoors") ? block.querySelector(".counterVisiCoolerDoors").value.trim() : "",
+        Counter_Visit_Status: getCounterVisitStatus(block),
+        orderValue: block.querySelector(".counterOrderValue") ? block.querySelector(".counterOrderValue").value.trim() : "",
+        outletNameAsPerSSFA: block.querySelector(".counterOutletNameAsPerSSFA") ? block.querySelector(".counterOutletNameAsPerSSFA").value.trim() : "",
+        taggedSalesmanName: block.querySelector(".counterTaggedSalesmanName") ? block.querySelector(".counterTaggedSalesmanName").value.trim() : "",
+        ownershipType: block.querySelector(".counterOwnershipType") ? block.querySelector(".counterOwnershipType").value : "",
+        outletPhoto: block.querySelector(".counterPhotoPreview") ? (block.querySelector(".counterPhotoPreview").src || "") : ""
+      });
+    });
+    return rows;
+  }
+
+  function getCounterVisitStatus(block) {
+    var checked = block.querySelector(".Counter_Visit_Status:checked");
+    return checked ? checked.value : "";
+  }
+
+  function validateCounterRows(rows, expectedCount, label) {
+    if (rows.length !== expectedCount) return "Counter details must match number of " + label + "s.";
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var num = i + 1;
+      if (!row.counterStatus) return "MRP counter status required for " + label + " " + num + ".";
+
+      if (row.counterStatus === "Open") {
+        if (!row.outletName) return "Outlet name required for " + label + " " + num + ".";
+        if (!/^\d{10}$/.test(row.ownerContactNumber || "")) return "Owner contact number must contain exactly 10 numeric digits for " + label + " " + num + ".";
+        if (row.visiCoolerDoors === "" || isNaN(Number(row.visiCoolerDoors)) || Number(row.visiCoolerDoors) < 0) return "Number of Visi cooler doors required for " + label + " " + num + ".";
+        if (!row.Counter_Visit_Status) return "Counter_Visit_Status required for " + label + " " + num + ".";
+        if (row.Counter_Visit_Status === "Cracked") {
+          if (row.orderValue === "" || isNaN(Number(row.orderValue)) || Number(row.orderValue) < 0) return "Order Value required for " + label + " " + num + ".";
+        }
+        if (row.Counter_Visit_Status === "Already Servicing") {
+          if (!row.outletNameAsPerSSFA) return "Outlet Name as Per SSFA required for " + label + " " + num + ".";
+          if (!row.taggedSalesmanName) return "Tagged Salesman Name required for " + label + " " + num + ".";
+        }
+        if (!row.ownershipType) return "Ownership type required for " + label + " " + num + ".";
+        if (!String(row.outletPhoto || "").startsWith("data:image")) return "Outlet photo required for " + label + " " + num + ".";
+      } else {
+        if (row.ownerContactNumber && !/^\d{10}$/.test(row.ownerContactNumber || "")) return "Owner contact number must contain exactly 10 numeric digits for " + label + " " + num + " if entered.";
+        if (row.visiCoolerDoors !== "" && (isNaN(Number(row.visiCoolerDoors)) || Number(row.visiCoolerDoors) < 0)) return "Number of Visi cooler doors must be a valid non-negative number for " + label + " " + num + ".";
+        if (row.orderValue !== "" && (isNaN(Number(row.orderValue)) || Number(row.orderValue) < 0)) return "Order Value must be a valid non-negative number for " + label + " " + num + ".";
+      }
+    }
+    return "";
+  }
+
+
+  function openNewInstitutionForm() {
+    document.getElementById("newInstitutionForm").reset();
+    document.getElementById("newInstitutionError").style.display = "none";
+    setValue("New_SDE_Name", selectedSde);
+    populateNewInstitutionDropdowns();
+    document.getElementById("newInstitutionModal").style.display = "block";
+  }
+
+  function closeNewInstitutionForm() {
+    document.getElementById("newInstitutionModal").style.display = "none";
+  }
+
+  function uniqueValuesFromSheet(field) {
+    var mapObj = {};
+    (sheetData || []).forEach(function(row) {
+      var v = String(row[field] || "").trim();
+      if (v) mapObj[v] = true;
+    });
+    return Object.keys(mapObj).sort(function(a,b){ return String(a).localeCompare(String(b), undefined, { numeric:true }); });
+  }
+
+  function populateDatalistOptions(listId, values) {
+    var list = document.getElementById(listId);
+    if (!list) return;
+    list.innerHTML = "";
+    values.forEach(function(v) {
+      var opt = document.createElement("option");
+      opt.value = v;
+      list.appendChild(opt);
+    });
+  }
+
+  function populateNewInstitutionDropdowns() {
+    populateDatalistOptions("New_Region_List", uniqueValuesFromSheet("Region"));
+    populateDatalistOptions("New_State_List", uniqueValuesFromSheet("State"));
+    populateDatalistOptions("New_District_List", uniqueValuesFromSheet("District"));
+    populateDatalistOptions("New_Pincode_List", uniqueValuesFromSheet("Pincode"));
+  }
+
+  function fillNewInstitutionCurrentLocation() {
+    if (!navigator.geolocation) {
+      showNewInstitutionError("Geolocation is not supported on this device.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      setValue("New_Lat", pos.coords.latitude.toFixed(8));
+      setValue("New_Long", pos.coords.longitude.toFixed(8));
+    }, function() {
+      showNewInstitutionError("Unable to fetch current location. Allow location permission and retry.");
+    }, { enableHighAccuracy:true, timeout:12000 });
+  }
+
+  function submitNewInstitution(e) {
+    e.preventDefault();
+    var data = {
+      SDE_Name: selectedSde,
+      Region: val("New_Region"),
+      State: val("New_State"),
+      District: val("New_District"),
+      Pincode: val("New_Pincode"),
+      Institution_Type: val("New_Institution_Type"),
+      Institution_Name: val("New_Institution_Name"),
+      Lat: val("New_Lat"),
+      Long: val("New_Long")
+    };
+
+    if (!data.SDE_Name || !data.Region || !data.State || !data.District || !data.Pincode || !data.Institution_Type || !data.Institution_Name || !data.Lat || !data.Long) {
+      showNewInstitutionError("All new institution fields are required. You may type your own value or choose from suggestions.");
+      return;
+    }
+
+    if (!/^\d{6}$/.test(String(data.Pincode))) {
+      showNewInstitutionError("Pincode must be exactly 6 numeric digits.");
+      return;
+    }
+
+    showOverlay(true);
+    apiRunner()
+      .withSuccessHandler(function(msg) {
+        showOverlay(false);
+        showSuccessPopup(msg || "New institution saved successfully.");
+        closeNewInstitutionForm();
+        var newInst = {
+          __isNewInstitution: true,
+          __rowNumber: "",
+          __sourceSheetName: selectedSde,
+          Region: data.Region,
+          State: data.State,
+          District: data.District,
+          Pincode: data.Pincode,
+          Institution_Type: data.Institution_Type,
+          Institution_Name: data.Institution_Name,
+          Lat: data.Lat,
+          Long: data.Long,
+          SDE_Name: selectedSde
+        };
+        openForm(newInst);
+      })
+      .withFailureHandler(function(err) {
+        showOverlay(false);
+        showNewInstitutionError("Error: " + getErr(err));
+      })
+      .addNewInstitution(data);
+  }
+
+  function showNewInstitutionError(msg) {
+    var box = document.getElementById("newInstitutionError");
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  function initMapBase() {
+    if (map) map.remove();
+    map = L.map("map", { zoomControl: true }).setView([20.5937, 78.9629], 5);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+    setTimeout(function(){ if (map) map.invalidateSize(); }, 250);
+  }
+
+  function drawMarkers(rows) {
+    if (!map) return;
+    institutionMarkers.forEach(function(m) { try { map.removeLayer(m); } catch(e) {} });
+    institutionMarkers = [];
+    (rows || []).forEach(function(inst) {
+      var lat = parseFloat(inst.Lat), lng = parseFloat(inst.Long);
+      if (isNaN(lat) || isNaN(lng)) return;
+      var status = String(inst.__Counter_Status_Display || inst.Visit_Status || "").trim();
+      var color = "#0d6efd";
+      if (Number(inst.__Counter_Cracked || 0) > 0 || status === "Cracked") color = "#28a745";
+      else if (Number(inst.__Counter_Followup || 0) > 0 || status === "Follow-up required") color = "#ffb703";
+      else if (String(inst.Verified || "").trim() !== "Yes") color = "#dc3545";
+      var icon = L.divIcon({
+        html: '<div style="background:' + color + '; width:26px; height:26px; border-radius:50%; border:4px solid white; box-shadow:0 2px 8px rgba(0,0,0,.35);"></div>',
+        className: "", iconSize: [26,26], iconAnchor: [13,13]
+      });
+      var marker = L.marker([lat, lng], { icon: icon }).addTo(map).bindPopup(
+        "<b>" + escapeHtml(inst.Institution_Name || "-") + "</b><br>" +
+        "District: " + escapeHtml(inst.District || "-") + "<br>" +
+        "Distance: " + escapeHtml(getDistanceText(inst))
+      );
+      institutionMarkers.push(marker);
+    });
+    if (userLat !== null && userLng !== null) {
+      focusMapToUserRadius();
+    } else {
+      map.setView([20.5937, 78.9629], 5);
+    }
+    setTimeout(function(){ if (map) map.invalidateSize(); }, 200);
+  }
+
+  function fetchUserLocationForMap() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      userLat = pos.coords.latitude;
+      userLng = pos.coords.longitude;
+      updateUserLocationOnMap(false);
+      focusMapToUserRadius();
+      renderFilteredData();
+    }, function(){}, { enableHighAccuracy:true, timeout:12000 });
+  }
+
+  function updateUserLocationOnMap(openPopup) {
+    if (!map || userLat === null || userLng === null) return;
+    if (userLocationMarker) { try { map.removeLayer(userLocationMarker); } catch(e) {} }
+    if (userLocationCircle) { try { map.removeLayer(userLocationCircle); } catch(e) {} }
+    userLocationMarker = L.marker([userLat, userLng]).addTo(map).bindPopup("You are here");
+    if (openPopup) userLocationMarker.openPopup();
+    userLocationCircle = L.circle([userLat, userLng], { radius: GEOFENCE_RADIUS_METERS, color:"#111827", weight:2, fillColor:"#111827", fillOpacity:.08 }).addTo(map);
+  }
+
+  function focusMapToUserRadius() {
+    if (!map || !userLocationCircle) return;
+    map.fitBounds(userLocationCircle.getBounds(), { padding:[20,20], maxZoom:14 });
+  }
+
+  function focusMyLocation() {
+    if (!navigator.geolocation) return alert("Geolocation is not supported on this device.");
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      userLat = pos.coords.latitude;
+      userLng = pos.coords.longitude;
+      updateUserLocationOnMap(true);
+      focusMapToUserRadius();
+      renderFilteredData();
+    }, function(){ alert("Unable to fetch location. Allow location permission."); }, { enableHighAccuracy:true, timeout:12000 });
+  }
+
+  function toggleMapSize() {
+    mapExpanded = !mapExpanded;
+    document.getElementById("mapShell").classList.toggle("map-expanded", mapExpanded);
+    document.getElementById("mapToggleBtn").textContent = mapExpanded ? "🗺️ Collapse Map" : "🗺️ Enlarge Map";
+    setTimeout(function(){ if (map) map.invalidateSize(); }, 250);
+  }
+
+  function updateGeofenceForInstitution(inst) {
+    var box = document.getElementById("Geofence_Status_display");
+    var sLat = parseFloat(inst.Lat), sLng = parseFloat(inst.Long);
+    if (userLat === null || userLng === null || isNaN(sLat) || isNaN(sLng)) {
+      setValue("Distance", "N/A");
+      setValue("Geofence_Status", "Geofence not checked");
+      setValue("Geofence_Status_display", "Geofence not checked");
+      return;
+    }
+    var d = calcDistance(userLat, userLng, sLat, sLng);
+    var ok = d <= GEOFENCE_RADIUS_METERS;
+    setValue("Distance", d.toFixed(1));
+    setValue("Geofence_Status", ok ? "Inside geofence" : "Outside geofence");
+    setValue("Geofence_Status_display", (ok ? "Inside geofence" : "Outside geofence") + " - " + d.toFixed(1) + " m from institution");
+    if (box) {
+      box.classList.remove("geo-ok", "geo-bad");
+      box.classList.add(ok ? "geo-ok" : "geo-bad");
+    }
+  }
+
+
+  function getDistanceMetersForRow(inst) {
+    if (userLat === null || userLng === null) return Infinity;
+    var lat = parseFloat(inst.Lat), lng = parseFloat(inst.Long);
+    if (isNaN(lat) || isNaN(lng)) return Infinity;
+    return calcDistance(userLat, userLng, lat, lng);
+  }
+
+  function getDistanceText(inst) {
+    if (userLat === null || userLng === null) return "Location not captured";
+    var lat = parseFloat(inst.Lat), lng = parseFloat(inst.Long);
+    if (isNaN(lat) || isNaN(lng)) return "No institution lat-long";
+    var meters = calcDistance(userLat, userLng, lat, lng);
+    return meters < 1000 ? meters.toFixed(0) + " m" : (meters / 1000).toFixed(2) + " km";
+  }
+
+  function calcDistance(lat1, lon1, lat2, lon2) {
+    var R = 6371000;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+
+  function lockBodyScroll() {
+    savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    document.body.classList.add("modal-open");
+    document.body.style.top = "-" + savedScrollY + "px";
+  }
+
+  function unlockBodyScroll() {
+    document.body.classList.remove("modal-open");
+    document.body.style.top = "";
+    window.scrollTo(0, savedScrollY || 0);
+  }
+
+  function showOverlay(show) { document.getElementById("uploadOverlay").style.display = show ? "flex" : "none"; }
+  function showFormError(msg) { var box = document.getElementById("formError"); box.textContent = msg; box.style.display = "block"; box.scrollIntoView({behavior:"smooth", block:"center"}); }
+  function getRadioValue(name) { var el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ""; }
+  function clearRadios(name) { document.querySelectorAll('input[name="' + name + '"]').forEach(function(r) { r.checked = false; }); }
+  function setValue(id, value) { var el = document.getElementById(id); if (el) el.value = value || ""; }
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ""; }
+  function getErr(err) { return err && err.message ? err.message : JSON.stringify(err); }
+  function normalizeKey(value) { return String(value || "").trim().toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, ""); }
+  function normalizeSearchText(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function sdeExists(sde) { var key = normalizeKey(sde); return (loginMetadata.sdes || []).some(function(x) { return normalizeKey(x) === key; }); }
+  function escapeHtml(str) { return String(str || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;"); }
+</script>
+</body>
+</html>
